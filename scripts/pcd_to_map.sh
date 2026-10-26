@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Convert a LIO-SAM GlobalMap.pcd into map.pgm + map.yaml.
+# Convert a mapping GlobalMap.pcd into map.pgm + map.yaml.
 # Usage: bash scripts/pcd_to_map.sh <maps/relative-directory>
 
 set -euo pipefail
@@ -28,7 +28,7 @@ fi
 
 MAP_DIR="$(realpath -m "$PROJECT_DIR/$1")"
 if [[ "$MAP_DIR" != "$MAPS_DIR"/* || ! -f "$MAP_DIR/GlobalMap.pcd" ]]; then
-  echo "No GlobalMap.pcd found. Save a LIO-SAM map first." >&2
+  echo "No GlobalMap.pcd found. Save a mapping result first." >&2
   exit 1
 fi
 

@@ -16,6 +16,19 @@ const AppLayout = () => {
   const isAgentPage = useLocation().pathname.replace(/\/+$/, "") === "/agent";
   const [showLogs, setShowLogs] = useState(false);
 
+  const isOnboardPage =
+    useLocation().pathname.replace(/\/+$/, "") === "/onboard";
+
+  if (isOnboardPage)
+    return (
+      <>
+        <NotificationsWatcher />
+        <EventRecorder />
+        <MissionClient />
+        <Outlet />
+      </>
+    );
+
   return (
     <div
       className={`app-bg flex min-h-screen flex-col text-textWhiteHover md:pl-56 ${

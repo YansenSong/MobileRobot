@@ -2,7 +2,7 @@
   ros__parameters:
 
     # Topics
-    pointCloudTopic: "/points_lio"               # Point cloud with ring/time fields from Gazebo adapter
+    pointCloudTopic: "/points_raw"               # Point cloud with ring/time fields from MID-360 plugin
     imuTopic: "/imu/data"                         # IMU data (from Gazebo)
     odomTopic: "odometry/imu"                    # IMU pre-preintegration odometry, same frequency as IMU
     gpsTopic: "odometry/gpsz"                    # GPS odometry topic from navsat, see module_navsat.launch file
@@ -26,8 +26,8 @@
 
     # Sensor Settings
     sensor: velodyne                             # lidar sensor type, either 'velodyne', 'ouster' or 'livox'
-    N_SCAN: 16                                   # number of lidar channels (Gazebo ray sensor: 32)
-    Horizon_SCAN: 1800                            # lidar horizontal resolution (Gazebo ray sensor: 360 samples)
+    N_SCAN: 64                                   # MID-360 virtual elevation bins (not physical channels)
+    Horizon_SCAN: 1800                            # azimuth bins for approximate range-image projection
     downsampleRate: 1                            # default: 1. Downsample your data if too many
     # points. i.e., 16 = 64 / 4, 16 = 16 / 1
     lidarMinRange: 1.0                           # default: 1.0, minimum lidar range to be used

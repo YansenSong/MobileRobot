@@ -1,7 +1,7 @@
 #!/bin/bash
 # liorf prior-map localization + Nav2 Smac 全局规划 + NeuPAN 导航
 #
-# 前置: 需先用 LIO-SAM 建好 GlobalMap.pcd + 转为 map.pgm/map.yaml
+# 前置: 需先用 better_fastlio2 建好 GlobalMap.pcd + 转为 map.pgm/map.yaml
 #
 # 用法:
 #   终端 1: bash scripts/nav_liorf_neupan.sh <maps/地图目录> [--inspection-adapter=external|fixture]

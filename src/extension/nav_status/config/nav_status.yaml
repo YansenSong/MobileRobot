@@ -7,6 +7,8 @@ nav_status_node:
     stopped_speed_threshold: 0.05
     arrival_hold_time: 0.80
     input_timeout: 2.0
+    # Gazebo sensors can arrive ahead of the latest 10 Hz /clock sample.
+    timestamp_tolerance: 0.2
     planning_timeout: 10.0
 
     evaluation_rate: 20.0

@@ -4,7 +4,7 @@
     reliability_policy: "reliability_reliable"
 
     # Inputs and public output
-    pointCloudTopic: "/points_lio"
+    pointCloudTopic: "/points_raw"
     imuTopic: "/imu/data"
     odomTopic: "/odom"
     gpsTopic: "/odometry/gpsz"
@@ -24,27 +24,30 @@
     gpsCovThreshold: 2.0
     poseCovThreshold: 25.0
 
-    # Keep sensor settings aligned with the already validated LIO-SAM input.
+    # MID-360 compatibility PointCloud2: 64 virtual elevation bins, time in seconds.
+    # LIORF accepts unorganized points; these are not physical laser channels.
     sensor: "velodyne"
-    N_SCAN: 16
+    N_SCAN: 64
     Horizon_SCAN: 1800
     downsampleRate: 1
     point_filter_num: 3
-    lidarMinRange: 1.0
-    lidarMaxRange: 1000.0
+    lidarMinRange: 0.2
+    lidarMaxRange: 70.0
 
-    # IMU settings copied from src/mapping/lio-sam/config/params.yaml.
+    # Keep the chassis IMU: SI acceleration and a valid orientation at 100 Hz.
+    # Native /livox/imu uses g and supplies no attitude.
     imuType: 1
     imuRate: 100.0
     imuAccNoise: 3.9939570888238808e-03
     imuGyrNoise: 1.5636343949698187e-03
     imuAccBiasN: 6.4356659353532566e-05
     imuGyrBiasN: 3.5640318696367613e-05
-    imuGravity: 9.80511
+    imuGravity: 9.81
     imuRPYWeight: 0.01
 
-    # T_lidar_imu / orientation conventions used by the current simulation.
-    extrinsicTrans: [-0.078, 0.0, 0.384]
+    # Position of chassis IMU (base origin) expressed in laser_link.
+    # lidarPose.compose(lidar2Imu) must recover the chassis IMU pose.
+    extrinsicTrans: [0.07777, -0.00081, -0.3842]
     extrinsicRot: [1.0, 0.0, 0.0,
                    0.0, 1.0, 0.0,
                    0.0, 0.0, 1.0]

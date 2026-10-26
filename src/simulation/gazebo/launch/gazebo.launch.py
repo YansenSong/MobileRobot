@@ -1,10 +1,13 @@
 # gazebo.launch.py
 import os
+import xml.etree.ElementTree as ET
+import xacro
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler, OpaqueFunction, EmitEvent
 from launch.event_handlers import OnProcessExit
+from launch.events import Shutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, Command
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch.conditions import IfCondition
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.actions import Node
@@ -31,14 +34,21 @@ def generate_launch_description():
         description='Start the Gazebo classic GUI',
     )
 
-    # 1. 解析 URDF (XACRO)
-    xacro_file = os.path.join(simulation_share, 'robot', 'xacro', 'robot.xacro')
-    robot_description_content = ParameterValue(
-        Command(['xacro ', xacro_file]),
-        value_type=str
+    xfer_format_arg = DeclareLaunchArgument(
+        'xfer_format', default_value='1', choices=['0', '1'],
+        description='Official Livox format on /livox/lidar: 1=CustomMsg, 0=PointCloud2',
+    )
+    publish_freq_arg = DeclareLaunchArgument(
+        'publish_freq', default_value='10.0', choices=['5.0', '10.0', '20.0', '50.0'],
+        description='Livox cloud publish frequency in simulation time; firing rate stays 200k/s',
     )
 
+    # 1. 解析 URDF (XACRO)
+    xacro_file = os.path.join(simulation_share, 'robot', 'xacro', 'robot.xacro')
+
     world_file_path = os.path.join(simulation_share, 'gazebo', 'worlds', 'mini', 'mini.world')
+
+    world_arg = DeclareLaunchArgument('world', default_value=world_file_path)
 
     # 设置 GAZEBO_MODEL_PATH 环境变量
     # Keep Gazebo's standard model path and add this package's parent.
@@ -49,17 +59,24 @@ def generate_launch_description():
         os.environ['GAZEBO_MODEL_PATH'] = "/usr/share/gazebo-11/models" + pkg_share_env
 
     # 2. 启动 Robot State Publisher
-    robot_state_publisher = Node(
-        package='robot_state_publisher',
-        executable='robot_state_publisher',
-        name='robot_state_publisher',
-        output='screen',
-        parameters=[{
-            'use_sim_time': True,
-            'robot_description': robot_description_content
-        }]
-    )
-    
+    def state_publisher(context):
+        doc = xacro.process_file(xacro_file, mappings={
+            'xfer_format': LaunchConfiguration('xfer_format').perform(context),
+            'publish_freq': LaunchConfiguration('publish_freq').perform(context),
+        })
+        # gazebo_ros2_control passes this string through a CLI parameter.
+        # XML comments containing ': ' break its YAML parser. Serialize XML
+        # without comments/indentation, retaining all actual model elements.
+        root = ET.fromstring(doc.toxml())
+        for element in root.iter():
+            if element.text is not None and not element.text.strip(): element.text = None
+            if element.tail is not None and not element.tail.strip(): element.tail = None
+        description = ET.tostring(root, encoding='unicode')
+        return [Node(package='robot_state_publisher', executable='robot_state_publisher',
+                     name='robot_state_publisher', output='screen',
+                     parameters=[{'use_sim_time': True, 'robot_description': description}])]
+    robot_state_publisher = OpaqueFunction(function=state_publisher)
+
     # 3. 启动 Gazebo
     gazebo_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([
@@ -70,36 +87,18 @@ def generate_launch_description():
             ])
         ]),
         launch_arguments={
-            'world': world_file_path,
+            'world': LaunchConfiguration('world'),
             'verbose': 'true',
             'pause': 'false',
+            'initial_sim_time': '0.0',
             'gui': LaunchConfiguration('gui'),
         }.items()
     )
     
     # 4. 在 Gazebo 中生成机器人模型
     spawn_entity = Node(
-        package='gazebo_ros',
-        executable='spawn_entity.py',
-        arguments=[
-            '-entity', 'ackermann_robot',
-            '-topic', 'robot_description',
-            '-x', '0.0',
-            '-y', '0.0', 
-            '-z', '0.1',
-            '-Y', '0.0'
-        ],
-        output='screen'
-    )
-
-    # Gazebo's ray sensor does not publish Velodyne ring/time fields.  This
-    # adapter adds them for LIO-SAM while preserving the original /points_raw.
-    lidar_adapter_node = Node(
-        package='simulation',
-        executable='gazebo_lidar_adapter.py',
-        name='gazebo_lidar_adapter',
-        output='screen',
-        parameters=[{'use_sim_time': True}],
+        package='simulation', executable='spawn_robot.py', output='screen',
+        parameters=[{'use_sim_time': True, 'entity': 'ackermann_robot', 'spawn_z': 0.1}],
     )
 
     # ================= NEW: 加载 ROS 2 Controllers =================
@@ -149,21 +148,28 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('use_rviz')),
     )
 
+    def after_spawn(event, context):
+        if event.returncode != 0:
+            return [EmitEvent(event=Shutdown(reason='Robot insertion failed'))]
+        return [load_joint_state_broadcaster]
+
     # ================= 返回 Launch Description =================
     return LaunchDescription([
         publish_ekf_tf_arg,
         use_rviz_arg,
         gui_arg,
+        world_arg,
+        xfer_format_arg,
+        publish_freq_arg,
         robot_state_publisher,
         gazebo_launch,
         spawn_entity,
-        lidar_adapter_node,
 
         # 使用事件处理器确保控制器在模型生成后启动
         RegisterEventHandler(
             event_handler=OnProcessExit(
                 target_action=spawn_entity,
-                on_exit=[load_joint_state_broadcaster],
+                on_exit=after_spawn,
             )
         ),
 

@@ -47,6 +47,11 @@ install(DIRECTORY include/
 )
 
 if(BUILD_TESTING)
+  enable_testing()
+  add_executable(test_rules_state test/test_rules_state.cpp)
+  target_include_directories(test_rules_state PRIVATE include)
+  target_link_libraries(test_rules_state nlohmann_json::nlohmann_json)
+  add_test(NAME rules_state COMMAND test_rules_state)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
 endif()

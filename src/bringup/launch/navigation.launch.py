@@ -59,10 +59,12 @@ def generate_launch_description():
         }.items())
     planning = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'planning.launch.py')),
-        launch_arguments={'map': LaunchConfiguration('map'), 'map_pgm': LaunchConfiguration('map_pgm')}.items())
+        launch_arguments={'map': LaunchConfiguration('map'), 'map_pgm': LaunchConfiguration('map_pgm'),
+                          'use_sim_time': LaunchConfiguration('use_sim_time')}.items())
     scan = Node(package='pointcloud_to_laserscan', executable='pointcloud_to_laserscan_node',
                 name='pointcloud_to_laserscan', output='screen',
-                parameters=[os.path.join(share, 'config', 'pcl_to_scan.yaml')],
+                parameters=[os.path.join(share, 'config', 'pcl_to_scan.yaml'),
+                            {'use_sim_time': LaunchConfiguration('use_sim_time')}],
                 remappings=[('cloud_in', '/points_raw'), ('scan', '/scan')])
     adapter = Node(
         package='vehicle_control',

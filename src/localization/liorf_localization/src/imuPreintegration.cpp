@@ -148,6 +148,9 @@ public:
         laserOdometry.pose.pose.position.x = x;
         laserOdometry.pose.pose.position.y = y;
         laserOdometry.pose.pose.position.z = z;
+        tf2::Quaternion correctedOrientation;
+        correctedOrientation.setRPY(roll, pitch, yaw);
+        laserOdometry.pose.pose.orientation = tf2::toMsg(correctedOrientation);
         laserOdometry.header.frame_id = odometryFrame;
         laserOdometry.child_frame_id = baselinkFrame;
 

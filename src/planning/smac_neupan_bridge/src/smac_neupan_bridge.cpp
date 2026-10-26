@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include "smac_neupan_bridge/smac_neupan_bridge.hpp"
+#include "smac_neupan_bridge/rules_state.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -349,7 +350,7 @@ void AckermannSmacBridge::publishPlanningStatus(const std::string & status)
 void AckermannSmacBridge::onRules(const std_msgs::msg::String::SharedPtr msg)
 {
   try {
-    const auto state = nlohmann::json::parse(msg->data);
+    const auto state = normalizeRulesState(nlohmann::json::parse(msg->data));
     const auto key = state.value("map_key", std::string{});
     const auto id = state.value("map_id", std::string{});
     const auto version_id = state.value("map_version_id", std::string{});

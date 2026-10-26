@@ -224,6 +224,12 @@ public:
 
     bool cachePointCloud(const sensor_msgs::msg::PointCloud2::SharedPtr& laserCloudMsg)
     {
+        // Empty MID-360 frames are valid when no returns are detected.
+        // Reject them before buffering or accessing a point timestamp.
+        if (laserCloudMsg->width == 0 || laserCloudMsg->height == 0 ||
+            laserCloudMsg->data.empty())
+            return false;
+
         // cache point cloud
         cloudQueue.push_back(*laserCloudMsg);
         if (cloudQueue.size() <= 2)
@@ -259,6 +265,9 @@ public:
             RCLCPP_ERROR_STREAM(get_logger(), "Unknown sensor type: " << int(sensor));
             rclcpp::shutdown();
         }
+
+        if (laserCloudIn->empty())
+            return false;
 
         // get timestamp
         cloudHeader = currentCloudMsg.header;

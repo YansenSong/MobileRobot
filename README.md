@@ -8,7 +8,9 @@
 
 ```text
 src/
-├── mapping/lio-sam/                         # 建图
+├── mapping/lio-sam/                         # 保留的 LIO-SAM 入口
+├── mapping/better_fastlio2/                  # 默认 MID-360 建图与可选回环
+├── interfaces/livox_ros_driver2/             # 官方 Livox 消息定义（仿真使用，不含硬件驱动）
 ├── localization/liorf_localization/         # 定位
 ├── planning/
 │   ├── nav2_smac_planner/                    # 全局规划
@@ -33,7 +35,7 @@ third_party/pcd2pgm/                            # PCD 转 2D 地图工具
 
 ```bash
 source /opt/ros/humble/setup.bash
-colcon build --symlink-install
+MAKEFLAGS=-j2 colcon build --symlink-install --executor sequential
 source install/setup.bash
 ```
 
@@ -46,25 +48,45 @@ source /opt/ros/humble/setup.bash
 source install/setup.bash
 ```
 
+## MID-360 仿真接口
+
+仿真默认提供官方风格的 `/livox/lidar`（`livox_ros_driver2/msg/CustomMsg`，10 Hz）
+和 `/livox/imu`（200 Hz）。**后者加速度沿用官方驱动的 g 单位**；SI 版本为
+`/livox/imu_si`。兼容点云 `/points_raw` 及底盘 `/imu/data` 保持兼容。
+消息包不含硬件驱动或 SDK；实机部署时需替换为官方完整驱动包。
+参数依据、时间戳、内置 IMU 外参和测试方法见 [MID-360 仿真说明](src/simulation/MID360.md)。
+
 ## 2. 建图
 
-启动 mini.world、LIO-SAM 和键盘控制：
+启动 mini.world、MID-360 原生接口、better_fastlio2 和键盘控制：
 
 ```bash
 bash scripts/mapping_mini.sh
 ```
 
-当前终端直接控制车辆：方向键行驶和转向，`B` 切换前进/倒车，空格急停，`Q` 或 `Ctrl+C` 退出并关闭建图仿真。
+脚本会等待 IMU 静止初始化及首帧建图输出，再启用键盘控制。初始化时保持车辆静止。
+方向键行驶和转向，`B` 切换前进/倒车，空格急停，`Q` 或 `Ctrl+C` 退出并关闭建图仿真。
+启动前关闭此前的 Gazebo/LIO-SAM，避免同一 ROS 域中出现重复车辆和 TF 发布者。
+
+默认关闭回环；可用 `bash scripts/mapping_mini.sh loop_closure:=true` 开启。
+无界面运行可用 `ros2 launch robot_bringup mapping.launch.py gui:=false use_rviz:=false`。
+建图模式采用 `map → odom` 恒等变换，FAST-LIO 发布 `odom → base_link`，轮速 EKF 不发布 TF。
+回环可能修正车辆位姿；这一启动入口用于建图，不用于同时执行自主导航。
+
+默认会在 `maps/日期_时间/` 写入会话文件；**关闭程序不会自动保存最终地图**，请退出前调用下面的保存服务。
 
 完成环境覆盖后，在另一个已加载 ROS 环境的终端保存地图。先创建地图目录，例如 `mini`：
 
 ```bash
 mkdir -p maps/mini
-ros2 service call /lio_sam/save_map lio_sam/srv/SaveMap \
-  "{resolution: 0.2, destination: $PWD/maps/mini/}"
+ros2 service call /save_map better_fastlio2/srv/SaveMap \
+  "{resolution: 0.2, destination: '$PWD/maps/mini'}"
 ```
 
-保存结果位于 `maps/mini/`，其中导航至少需要 `GlobalMap.pcd`。
+保存结果位于 `maps/mini/`：`GlobalMap.pcd` 是关键帧稠密地图，
+`filterGlobalMap.pcd`、`SurfMap.pcd` 是指定分辨率的滤波地图，还会输出轨迹和关键帧位姿。
+导航至少需要 `GlobalMap.pcd`；后续 `pcd_to_map.sh` 的使用方式不变。
+适配细节、测试和限制见 [MID-360 建图说明](src/mapping/better_fastlio2/MID360_MAPPING.md)。
 
 ## 3. 生成 2D 地图
 

@@ -10,6 +10,8 @@ import unittest
 import rclpy
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Odometry
+from rclpy.duration import Duration
+from rclpy.time import Time
 from nav_status.msg import NavigationExecution, ControllerFeedback, NavigationStatus
 from std_msgs.msg import Bool, String
 from rclpy.qos import QoSProfile, DurabilityPolicy
@@ -70,24 +72,24 @@ class NavigationContractTest(unittest.TestCase):
         self.wait(lambda: self.results[-1].state == execution.state and self.results[-1].held == held)
         self.path = execution.path_stamp
 
-    def feed(self, duration=.22, *, speed=0., old_path=False, old_time=False, old_odom=False, arrived=True):
+    def feed(self, duration=.22, *, speed=0., old_path=False, old_time=False, old_odom=False, arrived=True, odom_offset=0., feedback_offset=0.):
         deadline = time.monotonic() + duration
         while time.monotonic() < deadline:
             stamp = self.node.get_clock().now().to_msg()
             odom = Odometry()
-            odom.header.stamp = copy.deepcopy(stamp)
+            odom.header.stamp = (Time.from_msg(stamp) + Duration(seconds=odom_offset)).to_msg()
             if old_odom: odom.header.stamp.sec -= 2
             odom.twist.twist.linear.x = speed
             self.odom_pub.publish(odom)
             feedback = ControllerFeedback()
-            feedback.stamp = copy.deepcopy(stamp)
+            feedback.stamp = (Time.from_msg(stamp) + Duration(seconds=feedback_offset)).to_msg()
             if old_time: feedback.stamp.sec -= 2
             feedback.path_stamp = copy.deepcopy(self.path)
             if old_path: feedback.path_stamp.nanosec = (feedback.path_stamp.nanosec + 1) % 1000000000
             feedback.arrived = arrived
             feedback.position_tolerance = .5
             feedback.observed_pose = copy.deepcopy(self.goal)
-            feedback.observed_pose.header.stamp = stamp
+            feedback.observed_pose.header.stamp = copy.deepcopy(feedback.stamp)
             feedback.observed_pose.pose.position.x += .4
             self.feedback_pub.publish(feedback)
             rclpy.spin_once(self.node, timeout_sec=.02)
@@ -131,6 +133,20 @@ class NavigationContractTest(unittest.TestCase):
     def test_stale_odometry_cannot_arrive(self):
         self.feed(old_odom=True)
         self.assertNotEqual(self.results[-1].state, NavigationExecution.ARRIVED)
+
+    def test_small_sensor_clock_lead_does_not_fail_navigation(self):
+        self.feed(odom_offset=.09, feedback_offset=.09)
+        self.wait(lambda: self.results[-1].state == NavigationExecution.ARRIVED)
+
+    def test_far_future_odometry_is_rejected(self):
+        self.feed(duration=.65, odom_offset=2.)
+        self.wait(lambda: self.results[-1].state == NavigationExecution.FAILED)
+        self.assertIn("odometry input timed out", self.results[-1].detail)
+
+    def test_far_future_feedback_is_rejected(self):
+        self.feed(duration=.65, feedback_offset=2.)
+        self.wait(lambda: self.results[-1].state == NavigationExecution.FAILED)
+        self.assertIn("NeuPAN arrival input timed out", self.results[-1].detail)
 
     def test_legacy_bool_and_string_cannot_change_execution_result(self):
         legacy = self.node.create_publisher(Bool, "/neupan/arrived", 10)

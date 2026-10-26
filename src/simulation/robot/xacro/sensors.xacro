@@ -1,74 +1,101 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
+    <xacro:arg name="xfer_format" default="1"/>
+    <xacro:arg name="publish_freq" default="10.0"/>
+    <!-- Official optical origin: 47 mm above base; overall height 60 mm.
+         Mount TF is retained; the housing now spans z=-47..+13 mm. -->
     <link name="laser_link">
         <inertial>
-            <origin xyz="0 0 0" rpy="0 0 0" />
-            <mass value="1.5" />
-            <inertia ixx="0.00395" ixy="0.0" ixz="0.0" iyy="0.00395" iyz="0.0" izz="0.00227" />
+            <origin xyz="0 0 -0.017"/>
+            <mass value="0.265"/>
+            <inertia ixx="0.0001728" ixy="0" ixz="0" iyy="0.0001728" iyz="0" izz="0.0001866"/>
         </inertial>
         <visual>
-            <geometry> <mesh filename="package://simulation/robot/meshes/top_akm_bs_robot_meshes/laser_link.STL" /> </geometry>
-            <material name="white"/>
+            <origin xyz="0 0 -0.030"/>
+            <geometry><box size="0.065 0.065 0.034"/></geometry>
+            <material name="mid360_base"><color rgba="0.28 0.30 0.32 1"/></material>
         </visual>
+        <visual>
+            <origin xyz="0 0 -0.001"/>
+            <geometry><cylinder radius="0.0325" length="0.024"/></geometry>
+            <material name="mid360_window"><color rgba="0.035 0.04 0.045 1"/></material>
+        </visual>
+        <visual>
+            <origin xyz="0 0 0.012"/>
+            <geometry><cylinder radius="0.0325" length="0.002"/></geometry>
+            <material name="mid360_base"/>
+        </visual>
+        <!-- Only the base is opaque to collision rays; the optical window
+             must not occlude the simulated emitter. -->
         <collision>
-            <origin xyz="0 0 0" rpy="0 0 0" />
-            <geometry>
-                <cylinder length="0.15" radius="0.055"/>
-            </geometry>
+            <origin xyz="0 0 -0.030"/>
+            <geometry><box size="0.065 0.065 0.034"/></geometry>
         </collision>
     </link>
     <joint name="laser_joint" type="fixed">
-        <origin xyz="-0.07777 0.00081 0.3842" rpy="0 0 0" />
-        <parent link="base_link" />
-        <child link="laser_link" />
+        <origin xyz="-0.07777 0.00081 0.3842" rpy="0 0 0"/>
+        <parent link="base_link"/>
+        <child link="laser_link"/>
     </joint>
-    
+    <!-- Keep optical link accessible to the model plugin after URDF->SDF. -->
+    <gazebo reference="laser_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
+    <gazebo>
+        <plugin name="mid360_lidar" filename="libmid360_plugin.so">
+            <link_name>laser_link</link_name>
+            <frame_name>livox_frame</frame_name>
+            <topic>/livox/lidar</topic>
+            <xfer_format>$(arg xfer_format)</xfer_format>
+            <legacy_topic>/points_raw</legacy_topic>
+            <legacy_frame_name>laser_link</legacy_frame_name>
+            <pattern_file>$(find simulation)/robot/scan_mode/mid360.csv</pattern_file>
+            <point_rate>200000</point_rate>
+            <frame_rate>$(arg publish_freq)</frame_rate>
+            <min_range>0.1</min_range>
+            <max_range>70.0</max_range>
+            <range_noise_stddev>0.02</range_noise_stddev>
+            <!-- Angular sigma is a modeling choice, below the official 0.15 deg bound. -->
+            <angular_noise_stddev_deg>0.05</angular_noise_stddev_deg>
+            <default_reflectivity>0.8</default_reflectivity>
+        </plugin>
+    </gazebo>
+
+    <!-- Native driver frame alias and physical internal IMU origin. -->
+    <link name="livox_frame"/>
+    <joint name="livox_frame_joint" type="fixed">
+        <parent link="laser_link"/><child link="livox_frame"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+    <link name="livox_imu_link"/>
+    <joint name="livox_imu_joint" type="fixed">
+        <parent link="livox_frame"/><child link="livox_imu_link"/>
+        <origin xyz="0.011 0.02329 -0.04412" rpy="0 0 0"/>
+    </joint>
+    <!-- Sensor pose is explicit because the massless TF links are lumped
+         during URDF->SDF conversion. The chassis IMU remains independent. -->
     <gazebo reference="laser_link">
-        <material>Gazebo/Grey</material>
-        <sensor type="gpu_ray" name="velodyne_3d_lidar">
-            <pose>0 0 0 0 0 0</pose>
+        <sensor name="mid360_internal_imu" type="imu">
+            <pose>0.011 0.02329 -0.04412 0 0 0</pose>
             <always_on>true</always_on>
-            <visualize>false</visualize>
-            <update_rate>20</update_rate>
-            <ray>
-                <scan>
-                    <horizontal>
-                        <samples>1800</samples>
-                        <resolution>1</resolution>
-                        <min_angle>-3.14159265</min_angle>
-                        <max_angle>3.14159265</max_angle>
-                    </horizontal>
-                    <vertical>
-                        <samples>16</samples>
-                        <resolution>1</resolution>
-                        <min_angle>-0.261799</min_angle>
-                        <max_angle>0.261799</max_angle>
-                    </vertical>
-                </scan>
-                <range>
-                    <min>0.5</min>
-                    <max>100.0</max>
-                    <resolution>0.03</resolution>
-                </range>
-                <noise> 
-                    <type>gaussian</type>
-                    <mean>0.0</mean>
-                    <stddev>0.03</stddev>
-                    </noise>
-            </ray>
-            <plugin name="gazebo_ros_laser_controller" filename="libgazebo_ros_ray_sensor.so">
-                <ros> <remapping>~/out:=/points_raw</remapping> </ros>
-                <output_type>sensor_msgs/PointCloud2</output_type>
-                <frame_name>laser_link</frame_name>
+            <update_rate>200</update_rate>
+            <imu>
+                <angular_velocity>
+                    <x><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></x>
+                    <y><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></y>
+                    <z><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></z>
+                </angular_velocity>
+                <linear_acceleration>
+                    <x><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></x>
+                    <y><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></y>
+                    <z><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></z>
+                </linear_acceleration>
+            </imu>
+            <plugin name="mid360_internal_imu" filename="libmid360_imu_plugin.so">
+                <frame_name>livox_frame</frame_name>
+                <topic>/livox/imu</topic>
+                <si_frame_name>livox_imu_link</si_frame_name>
+                <si_topic>/livox/imu_si</si_topic>
             </plugin>
-            <!-- <plugin filename="libgazebo_ros_ray_sensor.so" name="laserscan">
-                <ros>
-                    <remapping>~/out:=scan</remapping>
-                </ros>
-                <output_type>sensor_msgs/LaserScan</output_type>
-                <frame_name>laser_link</frame_name>
-            </plugin> -->
         </sensor>
     </gazebo>
 

@@ -4,7 +4,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction, SetLaunchConfiguration
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 
@@ -17,6 +17,10 @@ def generate_launch_description():
         DeclareLaunchArgument('map'),
         DeclareLaunchArgument('map_pgm'),
         DeclareLaunchArgument('globalmap_pcd'),
+        DeclareLaunchArgument('use_rviz', default_value='false'),
+        SetLaunchConfiguration('navigation_use_rviz', LaunchConfiguration('use_rviz')),
+        DeclareLaunchArgument('world', default_value=os.path.join(
+            simulation_share, 'gazebo', 'worlds', 'mini', 'mini.world')),
         DeclareLaunchArgument('enable_inspection_adapter', default_value='false'),
         DeclareLaunchArgument('inspection_provider_mode', default_value='external'),
         DeclareLaunchArgument(
@@ -39,6 +43,9 @@ def generate_launch_description():
             'publish_ekf_tf': 'false',
             'use_rviz': 'false',
             'gui': LaunchConfiguration('gazebo_gui'),
+            'world': LaunchConfiguration('world'),
+            'xfer_format': '1',
+            'publish_freq': '10.0',
         }.items(),
     )
 
@@ -51,7 +58,7 @@ def generate_launch_description():
             'map_pgm': LaunchConfiguration('map_pgm'),
             'globalmap_pcd': LaunchConfiguration('globalmap_pcd'),
             'params_file': LaunchConfiguration('params_file'),
-            'use_rviz': 'false',
+            'use_rviz': LaunchConfiguration('navigation_use_rviz'),
             'enable_inspection_adapter': LaunchConfiguration('enable_inspection_adapter'),
             'inspection_provider_mode': LaunchConfiguration('inspection_provider_mode'),
             'inspection_simulation_profile': 'true',

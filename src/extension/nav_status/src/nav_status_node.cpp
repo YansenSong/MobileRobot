@@ -48,6 +48,7 @@ public:
       "stopped_speed_threshold", 0.05);
     arrival_hold_time_ = declare_parameter<double>("arrival_hold_time", 0.80);
     input_timeout_ = declare_parameter<double>("input_timeout", 2.0);
+    timestamp_tolerance_ = declare_parameter<double>("timestamp_tolerance", 0.2);
     planning_timeout_ = declare_parameter<double>("planning_timeout", 10.0);
     evaluation_rate_ = declare_parameter<double>("evaluation_rate", 20.0);
     status_heartbeat_rate_ = declare_parameter<double>("status_heartbeat_rate", 1.0);
@@ -61,6 +62,10 @@ public:
       RCLCPP_WARN(this->get_logger(),
         "arrival_hold_time must be non-negative; using 0.80 s");
       arrival_hold_time_ = 0.80;
+    }
+    if (!std::isfinite(timestamp_tolerance_) || timestamp_tolerance_ < 0.0) {
+      RCLCPP_WARN(get_logger(), "timestamp_tolerance must be finite and nonnegative; using 0.2 s");
+      timestamp_tolerance_ = 0.2;
     }
     if (input_timeout_ <= 0.0) {
       RCLCPP_WARN(this->get_logger(),
@@ -216,10 +221,10 @@ private:
     const double age = (now() - rclcpp::Time(msg->stamp)).seconds();
     const double pose_age = (now() - rclcpp::Time(msg->observed_pose.header.stamp)).seconds();
     const auto & p = msg->observed_pose.pose;
-    if (pose_age < 0.0 || pose_age > input_timeout_ ||
+    if (pose_age < -timestamp_tolerance_ || pose_age > input_timeout_ ||
         msg->observed_pose.header.frame_id.empty() ||
         !std::isfinite(p.position.x) || !std::isfinite(p.position.y)) {return;}
-    if (age < 0.0 || age > input_timeout_ || !std::isfinite(msg->position_tolerance) ||
+    if (age < -timestamp_tolerance_ || age > input_timeout_ || !std::isfinite(msg->position_tolerance) ||
         msg->position_tolerance <= 0.0) {return;}
     if (arrival_stamp_ && rclcpp::Time(msg->stamp) < *arrival_stamp_) {return;}
     neupan_arrived_ = msg->arrived;
@@ -237,7 +242,7 @@ private:
     }
 
     const double age = (now() - rclcpp::Time(msg->header.stamp)).seconds();
-    if (age < 0.0 || age > input_timeout_) {return;}
+    if (age < -timestamp_tolerance_ || age > input_timeout_) {return;}
     if (odom_stamp_ && rclcpp::Time(msg->header.stamp) < *odom_stamp_) {return;}
     actual_speed_ = speed;
     odom_stamp_ = rclcpp::Time(msg->header.stamp);
@@ -250,7 +255,9 @@ private:
     }
 
     const double age = (current - *stamp).seconds();
-    return age >= 0.0 && age <= input_timeout_;
+    // Sensor messages can lead a discretely published /clock by one tick.
+    // Permit bounded skew while retaining stale/far-future input rejection.
+    return age >= -timestamp_tolerance_ && age <= input_timeout_;
   }
 
   void evaluateArrival()
@@ -334,8 +341,8 @@ private:
 
     if (changed) {
       RCLCPP_INFO(this->get_logger(),
-        "Navigation state: %s -> %s",
-        stateName(previous), stateName(next));
+        "Navigation state: %s -> %s (%s)",
+        stateName(previous), stateName(next), detail.c_str());
     }
 
     // A new goal can arrive while already in PLANNING.  Republish in that
@@ -396,6 +403,7 @@ private:
   double stopped_speed_threshold_ = 0.05;
   double arrival_hold_time_ = 0.80;
   double input_timeout_ = 2.0;
+  double timestamp_tolerance_ = 0.2;
   double planning_timeout_ = 10.0;
   double evaluation_rate_ = 20.0;
   double status_heartbeat_rate_ = 1.0;
