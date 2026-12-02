@@ -262,6 +262,13 @@ class MissionStore:
         row = self.db.execute("SELECT * FROM runs WHERE task_id = ?", (task_id,)).fetchone()
         return self._run(row)
 
+    def run_by_origin(self, request_id):
+        row = self.db.execute(
+            "SELECT * FROM runs WHERE origin_request_id = ? ORDER BY rowid DESC LIMIT 1",
+            (request_id,),
+        ).fetchone()
+        return self._run(row)
+
     def latest_run(self):
         row = self.db.execute("SELECT * FROM runs ORDER BY started_at DESC, rowid DESC LIMIT 1").fetchone()
         return self._run(row)

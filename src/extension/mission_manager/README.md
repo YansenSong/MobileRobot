@@ -26,3 +26,51 @@ or starts another task. Dock and undock use `/dock_trigger`, `/undock_robot`, an
 or `idle`. The stop override only stops vehicle velocity. A dock
 controller that continues its own sequence must implement cancellation before
 pause or skip can interrupt that sequence fully.
+
+## RCS MQTT pilot
+
+Run the bridge next to an already running navigation bringup and mission manager.
+The bridge is started separately so existing RobotPilot sessions can use the
+normal navigation launch without an MQTT broker.
+
+```bash
+sudo apt install python3-paho-mqtt
+colcon build --symlink-install --packages-select mission_manager
+source install/setup.bash
+export ROBOT_ID=robot-001
+RCS_MQTT_HOST=127.0.0.1 ros2 run mission_manager rcs_bridge
+```
+
+Use the same `ROBOT_ID` for the bridge and navigation bringup. The pilot defaults
+to `robots/<robot_id>/command` (RCS to robot) and `robots/<robot_id>/upstream`
+(robot to RCS), QoS 1 and non-retained commands. Override the topics with
+`RCS_COMMAND_TOPIC` and `RCS_REPLY_TOPIC`. Set `RCS_MQTT_HOST` and
+`RCS_MQTT_PORT` for the broker. Broker credentials come from
+`RCS_MQTT_USERNAME` and `RCS_MQTT_PASSWORD`. Set `RCS_MQTT_CA_FILE` to enable
+TLS with a trusted CA (default port 8883 with TLS, 1883 otherwise). Restrict each
+client's broker permissions to its assigned topics. Run one bridge per robot.
+
+Use `execute.execute_task` with one or more `navigate` actions. Supply the
+verified active map's local `map_id` and `map_version_id` as `map_id`
+and `map_version`. Supply a fresh Unix-millisecond timestamp, unique
+`message_id` and `task_id`, and ordered actions with distinct `action_id`
+values. Each goal uses `params.pose.{x,y,yaw}` (metres and radians).
+Optional `timeout_ms` can be 1–600000, with a 600000 ms default. The pilot
+uses the vehicle profile for speed, stops on action failure and rejects new
+tasks while another mission is active. Other actions and requests such as
+remote control and map publication are outside this pilot.
+
+`RCS_PROTOCOL_VERSION` defaults to `1.0` for both directions. Synchronize
+clocks before testing: new requests are valid for 30 seconds after their
+timestamp, allowing up to five seconds of future skew. A message without a
+usable `message_id` cannot be correlated and is discarded.
+
+The bridge publishes `ack.command_ack` followed by `feedback.task_status`,
+`feedback.task_progress` and `feedback.task_result` for accepted tasks.
+The QoS 1 transport acknowledgement confirms broker-level delivery. RCS
+should retry a missing business acknowledgement with the same message ID
+and payload, and deduplicate replies by their message IDs. The bridge
+persists requests and queued feedback under `~/.ros/rcs_bridge_*.sqlite3`
+(overridable with `RCS_DATABASE_PATH`). It saves feedback during connection
+loss and retries after reconnect. Keep both the bridge and mission databases
+across process restarts to preserve deduplication and task correlation.

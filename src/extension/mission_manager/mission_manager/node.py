@@ -55,6 +55,11 @@ def validated_mission(raw):
                 raise ValueError(f"step {index + 1} has an invalid pose")
             if abs(values["z"] ** 2 + values["w"] ** 2 - 1) > 0.1:
                 raise ValueError(f"step {index + 1} has an invalid orientation")
+            if "timeout_ms" in step:
+                timeout = step["timeout_ms"]
+                if type(timeout) is not int or not 1 <= timeout <= 600000:
+                    raise ValueError(f"step {index + 1} has an invalid navigation timeout")
+                item["timeout_ms"] = timeout
             item.update(pose=values, waypointId=step.get("waypointId"),
                         waypointName=str(step.get("waypointName", ""))[:120],
                         waypoint_id=step.get("waypoint_id", step.get("waypointId")))
@@ -192,6 +197,7 @@ class MissionManager(Node):
                          durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.state_pub = self.create_publisher(String, "/mission/state", qos)
         self.ack_pub = self.create_publisher(String, "/mission/ack", 10)
+        self.rcs_ack_pub = self.create_publisher(String, "/rcs/mission/ack", 10)
         self.outbox_pub = self.create_publisher(String, "/robot/events/outbox", 10)
         self.heartbeat_pub = self.create_publisher(String, "/robot/heartbeat", 10)
         self.goal_pub = self.create_publisher(PoseStamped, "/goal_pose", 10)
@@ -199,6 +205,7 @@ class MissionManager(Node):
         self.dock_pub = self.create_publisher(Bool, "/dock_trigger", 10)
         self.undock_pub = self.create_publisher(Bool, "/undock_robot", 10)
         self.create_subscription(String, "/mission/command", self.on_command, 10)
+        self.create_subscription(String, "/rcs/mission/command", self.on_rcs_command, 10)
         self.create_subscription(String, "/robot/events/ack", self.on_outbox_ack, 10)
         self.create_subscription(
             String, "/safety/software_stop/state", self.on_software_stop_state, 10
@@ -558,9 +565,11 @@ class MissionManager(Node):
             self.publish_state()
 
     def _start_mission(self, mission_id, origin_request_id=None):
+        return self._start_run(self.store.mission(str(mission_id)), origin_request_id)
+
+    def _start_run(self, mission, origin_request_id):
         if self.run and self.run["status"] in ACTIVE:
             raise ValueError("a mission is already active")
-        mission = self.store.mission(str(mission_id))
         if not mission or not mission["steps"]:
             raise ValueError("mission is missing or has no steps")
         block_reason = self.motion_guard_block_reason()
@@ -583,7 +592,11 @@ class MissionManager(Node):
         self._begin_step()
         return self.run["task_id"]
 
-    def on_command(self, message):
+    def on_rcs_command(self, message):
+        self.on_command(message, rcs=True)
+
+    def on_command(self, message, *, rcs=False):
+        ack_pub = self.rcs_ack_pub if rcs else self.ack_pub
         request_id = None
         origin_request_id = None
         reserved_request_id = None
@@ -593,17 +606,36 @@ class MissionManager(Node):
                 raise ValueError("command must be an object")
             request_id = command.get("request_id")
             action = command.get("command")
+            if rcs != (action in ("start_inline", "query_inline")):
+                raise ValueError("command is unavailable on this topic")
+            if rcs and (not isinstance(request_id, str) or not request_id.startswith("rcs:")
+                        or not REQUEST_ID_RE.fullmatch(request_id)):
+                raise ValueError("invalid RCS request_id")
+            if action == "query_inline":
+                run = self.store.run_by_origin(request_id)
+                if run:
+                    ack_pub.publish(String(data=json.dumps({
+                        "request_id": request_id, "ok": True, "rcs_run": run,
+                    })))
+                return
             if action != "query" and request_id is not None:
                 if not isinstance(request_id, str) or not REQUEST_ID_RE.fullmatch(request_id):
                     raise ValueError("request_id is invalid")
                 is_new, prior_ack = self.store.reserve_command(request_id, command)
                 if not is_new:
-                    ack = prior_ack or {
-                        "request_id": request_id, "ok": False,
-                        "error": "command result is unknown after interruption; inspect robot state",
-                        "status": "unknown",
-                    }
-                    self.ack_pub.publish(String(data=json.dumps(ack)))
+                    ack = prior_ack
+                    if rcs and ack is None:
+                        recovered = self.store.run_by_origin(request_id)
+                        if recovered:
+                            ack = {"request_id": request_id, "ok": True,
+                                   "task_id": recovered["task_id"]}
+                    if ack is None:
+                        ack = {
+                            "request_id": request_id, "ok": False,
+                            "error": "command result is unknown after interruption; inspect robot state",
+                            "status": "unknown",
+                        }
+                    ack_pub.publish(String(data=json.dumps(ack)))
                     return
                 reserved_request_id = request_id
             candidate_origin = command.get("origin_request_id")
@@ -631,6 +663,14 @@ class MissionManager(Node):
                 self._start_mission(
                     str(command.get("mission_id", "")), origin_request_id
                 )
+            elif action == "start_inline":
+                expires_at = command.get("expires_at_ms")
+                if type(expires_at) is not int or time.time_ns() // 1_000_000 >= expires_at:
+                    raise ValueError("inline submission expired")
+                if origin_request_id != request_id:
+                    raise ValueError("inline submission origin must match request_id")
+                mission = validated_mission(command.get("mission"))
+                self._start_run(mission, origin_request_id)
             elif action == "schedule.save":
                 schedule_id = command.get("schedule_id")
                 existing = self.store.schedule(self.robot_id, schedule_id) if schedule_id else None
@@ -671,19 +711,19 @@ class MissionManager(Node):
                 "origin_request_id": origin_request_id,
                 "ok": True,
             }
-            if action == "start":
+            if action in ("start", "start_inline"):
                 ack["task_id"] = self.run["task_id"]
             if action == "schedule.save":
                 ack["schedule_id"] = command["_schedule_id"]
             if reserved_request_id:
                 self.store.finish_command(reserved_request_id, ack)
-            self.ack_pub.publish(String(data=json.dumps(ack)))
+            ack_pub.publish(String(data=json.dumps(ack)))
         except (ValueError, TypeError, KeyError, OverflowError, json.JSONDecodeError) as exc:
             ack = {"request_id": request_id, "origin_request_id": origin_request_id,
                    "ok": False, "error": str(exc)}
             if reserved_request_id:
                 self.store.finish_command(reserved_request_id, ack)
-            self.ack_pub.publish(String(data=json.dumps(ack)))
+            ack_pub.publish(String(data=json.dumps(ack)))
         finally:
             self.active_request_id = None
 
@@ -799,7 +839,7 @@ class MissionManager(Node):
             goal.pose.orientation.z = pose["z"]
             goal.pose.orientation.w = pose["w"]
             self.owned_goals.add(self._goal_key(goal))
-            self.deadline = time.monotonic() + NAV_TIMEOUT
+            self.deadline = time.monotonic() + step.get("timeout_ms", NAV_TIMEOUT * 1000) / 1000
             self.goal_pub.publish(goal)
         elif kind == "inspection_action":
             step_id = step["id"]
