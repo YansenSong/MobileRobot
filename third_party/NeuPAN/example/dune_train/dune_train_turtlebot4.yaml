@@ -1,0 +1,22 @@
+# Geometry is expressed in metres relative to TurtleBot4 base_link.
+# Conservative rectangle around the 342 x 339 mm circular base and sensors.
+robot:
+  name: turtlebot4_mid360_036x036
+  kinematics: diff
+  length: 0.36
+  width: 0.36
+  max_speed: [0.31, 1.90]
+  max_acce: [0.5, 2.0]
+train:
+  direct_train: true
+  model_name: turtlebot4_mid360_036x036
+  data_size: 100000
+  data_range: [-6, -6, 6, 6]
+  batch_size: 8192
+  epoch: 5000
+  valid_freq: 100
+  save_freq: 500
+  lr: 5.0e-5
+  lr_decay: 0.5
+  decay_freq: 1500
+  save_loss: true

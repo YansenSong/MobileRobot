@@ -13,8 +13,8 @@ def generate_launch_description():
     pkg_share = get_package_share_directory(pkg_name)
 
     # 2. 路径定义
-    xacro_file = os.path.join(pkg_share, 'robot', 'xacro', 'robot.xacro')
-    rviz_config_file = os.path.join(pkg_share, 'robot', 'rviz', 'view_robot.rviz')
+    xacro_file = os.path.join(pkg_share, 'robot', 'turtlebot4', 'robot.xacro')
+    rviz_config_file = os.path.join(pkg_share, 'robot', 'rviz', 'turtlebot4_model.rviz')
 
     # 3. 解析 URDF/Xacro
     robot_description = Command(['xacro ', xacro_file])

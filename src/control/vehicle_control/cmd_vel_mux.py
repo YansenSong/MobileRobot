@@ -4,7 +4,7 @@ cmd_vel_mux.py — manual/autonomous command selection with a stop override
 
 Prioritizes fresh teleoperation commands from /cmd_vel over NeuPAN commands
 from /neupan_cmd_vel, and forwards the selected command to the
-ackermann_steering_controller as TwistStamped. The /stop override has highest
+diff_drive_controller as TwistStamped. The /stop override has highest
 priority.
 
 Both /stop=true and /stop=false control the persistent software stop latch.
@@ -33,8 +33,15 @@ class CmdVelMux(Node):
     def __init__(self):
         super().__init__('cmd_vel_mux')
 
+        self.declare_parameter('output_topic', '/diff_drive_controller/cmd_vel')
+        self.declare_parameter('max_linear_speed', 0.31)
+        self.declare_parameter('max_reverse_speed', 0.20)
+        self.declare_parameter('max_angular_speed', 1.90)
+        self.max_linear_speed = float(self.get_parameter('max_linear_speed').value)
+        self.max_reverse_speed = float(self.get_parameter('max_reverse_speed').value)
+        self.max_angular_speed = float(self.get_parameter('max_angular_speed').value)
         self.pub = self.create_publisher(
-            TwistStamped, '/ackermann_steering_controller/reference', 10
+            TwistStamped, self.get_parameter('output_topic').value, 10
         )
 
         self.neupan_sub = self.create_subscription(
@@ -111,7 +118,7 @@ class CmdVelMux(Node):
         self.get_logger().info(
             'cmd_vel_mux started: manual(/cmd_vel) overrides '
             'NeuPAN(/neupan_cmd_vel); /stop and /mission/hold override both → '
-            '/ackermann_steering_controller/reference'
+            + self.get_parameter('output_topic').value
         )
         if self.stop_requested:
             self.get_logger().warn(
@@ -373,6 +380,12 @@ class CmdVelMux(Node):
                     twist.linear.x *= ratio
                     twist.angular.z *= ratio
 
+        # Clamp manual and autonomous commands to the same differential limits.
+        twist = copy.deepcopy(twist)
+        twist.linear.x = max(-self.max_reverse_speed,
+                             min(self.max_linear_speed, twist.linear.x))
+        limit = self.max_angular_speed
+        twist.angular.z = max(-limit, min(limit, twist.angular.z))
         ts = TwistStamped()
         now = time.monotonic()
         requested = twist.linear.x

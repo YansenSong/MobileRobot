@@ -1,4 +1,4 @@
-// Lightweight model based on simulation/robot/xacro/chassis.xacro (metres).
+// Lightweight TurtleBot4 model based on simulation/robot/turtlebot4 (metres).
 // Wheel steering/rotation is illustrative; pose comes from fused base_link odometry.
 const vertices = [];
 function triangle(a, b, c, color) {
@@ -65,18 +65,21 @@ function cylinder(cx, cy, cz, radius, length, axis, color) {
     );
   }
 }
-box(0, 0, 0.05, 0.7, 0.3, 0.1, [0.25, 0.7, 1]);
-box(-0.07, 0, 0.15, 0.43, 0.27, 0.1, [0.4, 0.8, 1]);
-for (const x of [-0.30449, 0.2893])
-  for (const y of [-0.25935, 0.25935])
-    cylinder(x, y, 0.045, 0.093, 0.05, "y", [0.3, 0.34, 0.4]);
-cylinder(-0.07777, 0.00081, 0.3842, 0.045, 0.06, "z", [0.9, 0.95, 1]);
-box(-0.07777, 0, 0.26, 0.025, 0.025, 0.2, [0.55, 0.62, 0.7]);
-// Raised orange arrow along base_link +X.
+// Create 3 base, two drive wheels, upper plate and shared project sensors.
+cylinder(0, 0, 0.0492, 0.17, 0.06, "z", [0.25, 0.7, 1]);
+for (const y of [-0.1165, 0.1165])
+  cylinder(0, y, 0.0402, 0.03575, 0.015, "y", [0.3, 0.34, 0.4]);
+for (const x of [-0.076, 0.031])
+  for (const y of [-0.09, 0.09])
+    cylinder(x, y, 0.22, 0.007, 0.25, "z", [0.55, 0.62, 0.7]);
+cylinder(0, 0, 0.348, 0.165, 0.008, "z", [0.4, 0.8, 1]);
+cylinder(-0.04, 0, 0.38, 0.0325, 0.06, "z", [0.9, 0.95, 1]);
+box(0.13, 0, 0.325, 0.04, 0.165, 0.043, [0.7, 0.75, 0.8]);
+// Orange arrow identifies base_link +X on the upper plate.
 triangle(
-  [0.31, 0, 0.215],
-  [0.08, 0.11, 0.215],
-  [0.08, -0.11, 0.215],
+  [0.14, 0, 0.355],
+  [0.06, 0.045, 0.355],
+  [0.06, -0.045, 0.355],
   [1, 0.45, 0.08],
 );
 export const ROBOT_TRIANGLE_COUNT = vertices.length / 6;

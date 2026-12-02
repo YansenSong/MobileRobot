@@ -1,6 +1,6 @@
 # Alpha
 
-3D LiDAR 阿克曼底盘的 Gazebo 仿真、建图与导航项目。
+3D LiDAR 差速底盘的 Gazebo 仿真、建图与导航项目。默认车体为 TurtleBot4 Standard，沿用项目的 MID-360、IMU 和相机。
 
 ## 项目结构
 
@@ -14,7 +14,7 @@ src/
 ├── localization/liorf_localization/         # 定位
 ├── planning/
 │   ├── nav2_smac_planner/                    # 全局规划
-│   └── smac_neupan_bridge/                # 阿克曼规划接口
+│   └── smac_neupan_bridge/                # 差速规划接口
 ├── control/
 │   ├── neupan_ros2/                          # 局部避障
 │   └── vehicle_control/                    # 运动控制
@@ -28,6 +28,8 @@ src/
 third_party/RobotPilot/                         # 机器人网页与后端
 third_party/pcd2pgm/                            # PCD 转 2D 地图工具
 ```
+
+默认导航使用 Smac2D 全局规划和 NeuPAN `turtlebot4` 差速配置，控制量为线速度与角速度。轮距 0.233 m，轮半径 0.03575 m，速度上限 0.31 m/s、1.90 rad/s。适配与测试记录见 [差速底盘说明](docs/differential_drive.md)。
 
 ## 1. 编译
 
@@ -58,7 +60,7 @@ source install/setup.bash
 
 ## 2. 建图
 
-启动 mini.world、MID-360 原生接口、better_fastlio2 和键盘控制：
+启动 factory1.world、MID-360 原生接口、better_fastlio2 和键盘控制：
 
 ```bash
 bash scripts/mapping_mini.sh
@@ -107,7 +109,7 @@ bash scripts/pcd_to_map.sh maps/mini
 
 ## 4. 自主导航
 
-本项目使用 LIORF、Smac Hybrid-A* 和 NeuPAN 完成自主导航。
+本项目使用 LIORF、Smac2D 和 NeuPAN 完成自主导航。
 
 ### 4.1 LIORF + Smac + NeuPAN
 
@@ -119,7 +121,7 @@ map.pgm
 map.yaml
 ```
 
-终端 1 启动 Gazebo、liorf 先验地图定位和 Smac Hybrid A*：
+终端 1 启动 Gazebo、liorf 先验地图定位和 Smac2D：
 
 ```bash
 bash scripts/nav_liorf_neupan.sh maps/mini
@@ -131,21 +133,21 @@ bash scripts/nav_liorf_neupan.sh maps/mini
 bash scripts/run_neupan.sh
 ```
 
-在 RViz 中依次使用 **2D Pose Estimate** 设置 liorf 初始位姿，等待定位稳定后使用 **2D Goal Pose** 设置目标点。
+在 `http://localhost:3000/onboard` 驾驶舱中修正机器人位置并设置目标点。导航默认不启动 RViz；如需使用 RViz，可以在直接启动导航 launch 时传入 `use_rviz:=true`。
 
 NeuPAN 导航栈的主要链路为：
 
 ```text
 /goal_pose
     -> smac_neupan_bridge
-    -> Nav2 planner_server + SmacPlannerHybrid
-    -> /plan_path
+    -> Nav2 planner_server + SmacPlanner2D
+    -> /plan
     -> NeuPAN
-    -> 阿克曼底盘控制器
+    -> cmd_vel_mux → diff_drive_controller
 ```
 
 其中 `src/planning/smac_neupan_bridge` 负责接收目标点、调用
-`/compute_path_to_pose`、发布 `/plan_path` 和全局路径剩余距离；它不是
+`/compute_path_to_pose`、发布 `/plan`（执行路径）、`/plan_path`（预览）和全局路径剩余距离；它不是
 Smac 规划器本身，也不负责局部控制。
 
 ## 5. RobotPilot 网页
@@ -165,7 +167,7 @@ bash scripts/run_robotpilot.sh
 
 | 脚本 | 用途 |
 |---|---|
-| `mapping_mini.sh` | 启动 mini.world、LIO-SAM 建图和键盘控制 |
+| `mapping_mini.sh` | 启动 factory1.world、FAST-LIO 建图和键盘控制 |
 | `pcd_to_map.sh maps/<地图名>` | 将 `GlobalMap.pcd` 转为 `map.pgm`、`map.yaml` |
 | `nav_liorf_neupan.sh maps/<地图名>` | 启动仿真导航主体：LIORF 定位和 Smac 规划 |
 | `run_neupan.sh` | 在另一个终端启动 NeuPAN 局部规划 |

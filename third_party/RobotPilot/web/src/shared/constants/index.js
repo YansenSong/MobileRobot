@@ -57,8 +57,8 @@ export const AppConfig = {
   ROUTE_PLAN_REQUEST_TOPIC: "/ackermann/routes/plan_request",
   ROUTE_PLAN_RESPONSE_TOPIC: "/ackermann/routes/plan_response",
 
-  MAX_LINEAR_SPEED: 0.2,
-  MAX_ANGULAR_SPEED: 2,
+  MAX_LINEAR_SPEED: 0.31,
+  MAX_ANGULAR_SPEED: 1.9,
 };
 
 // Camera image topics selectable on the Camera panel; value must match a

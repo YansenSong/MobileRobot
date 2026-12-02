@@ -66,17 +66,6 @@ def generate_launch_description():
                 parameters=[os.path.join(share, 'config', 'pcl_to_scan.yaml'),
                             {'use_sim_time': LaunchConfiguration('use_sim_time')}],
                 remappings=[('cloud_in', '/points_raw'), ('scan', '/scan')])
-    adapter = Node(
-        package='vehicle_control',
-        executable='neupan_ackermann_adapter.py',
-        name='neupan_ackermann_adapter',
-        output='screen',
-        parameters=[{
-            'use_sim_time': LaunchConfiguration('use_sim_time'),
-            'wheelbase': 0.593,
-            'input_topic': '/neupan_cmd_vel_raw',
-            'output_topic': '/neupan_cmd_vel',
-        }])
     area_rules = Node(
         package='area_rules', executable='area_rules',
         name='area_rules', output='screen',
@@ -124,6 +113,6 @@ def generate_launch_description():
                 arguments=['-d', os.path.join(share, 'rviz', 'nav2_default_view.rviz')])
     return LaunchDescription(
         arguments + [OpaqueFunction(function=_validate_inspection_configuration),
-                     localization, area_rules, planning, scan, adapter, mux,
+                     localization, area_rules, planning, scan, mux,
                      nav_status, map_bundle_monitor, mission_manager,
                      inspection_exit_handler, inspection_adapter, rviz])

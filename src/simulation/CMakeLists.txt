@@ -28,6 +28,9 @@ install(DIRECTORY gazebo/worlds DESTINATION share/${PROJECT_NAME}/gazebo)
 
 if(BUILD_TESTING)
   enable_testing()
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_test(NAME turtlebot4_model
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/test_turtlebot4_model.py)
   add_executable(mid360_model_test test/test_mid360_model.cpp)
   target_compile_features(mid360_model_test PRIVATE cxx_std_17)
   add_test(NAME mid360_measurement_model COMMAND mid360_model_test)

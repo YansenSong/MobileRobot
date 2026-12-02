@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Arrow key teleop for Ackermann robot with D/R gear.
+Arrow key teleop for differential robot with D/R gear.
 
   ↑ : accelerate (in current gear direction)
   ↓ : decelerate (toward zero)
@@ -44,9 +44,9 @@ class ArrowKeyTeleop(Node):
         self.pub = self.create_publisher(Twist, '/cmd_vel', 10)
 
         # Parameters
-        self.declare_parameter('max_linear', 2.0)
-        self.declare_parameter('max_angular', 0.6)
-        self.declare_parameter('linear_step', 0.2)
+        self.declare_parameter('max_linear', 0.31)
+        self.declare_parameter('max_angular', 1.90)
+        self.declare_parameter('linear_step', 0.05)
         self.declare_parameter('angular_step', 0.05)
 
         self.max_linear   = self.get_parameter('max_linear').value
@@ -79,7 +79,7 @@ class ArrowKeyTeleop(Node):
     def print_status(self):
         gear_display = f'[{self.gear}]'
         print(f'\r  GEAR={gear_display}  speed={self._cmd_linear():+.1f} m/s  '
-              f'angle={self.angular:+.2f} rad   ', end='', flush=True)
+              f'yaw_rate={self.angular:+.2f} rad/s   ', end='', flush=True)
 
     # ----------------------------------------------------------------
     def publish_cmd(self):

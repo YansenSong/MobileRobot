@@ -25,6 +25,7 @@ from .platform_api import (
     audit_api_response,
     register_platform_api,
 )
+from .management_api import register_management_api
 from .data_paths import data_directory, setting
 from .recording_maintenance import prune_finished_recordings
 
@@ -42,7 +43,7 @@ if REQUESTED_AUTH_MODE not in IMPLEMENTED_AUTH_MODES:
 AUTH_MODE = REQUESTED_AUTH_MODE
 AUTH_MODE_WARNING = None
 DATA_DIR = data_directory()
-ROBOT_ID = setting("ROBOT_ID", "robot-001")
+ROBOT_ID = setting("ROBOT_ID", os.environ.get("ROBOT_ID", "robot-001"))
 AUTH_DB_PATH = setting("AUTH_DB", os.path.join(DATA_DIR, "auth.sqlite3"))
 PLATFORM_DB_PATH = setting("PLATFORM_DB", os.path.join(DATA_DIR, "platform.sqlite3"))
 PLATFORM_BRIDGE = None
@@ -581,11 +582,15 @@ def add_api_headers(response):
                 request.path,
                 app.logger,
             )
-    if request.headers.get("Origin") in ("http://localhost:3000", "http://127.0.0.1:3000"):
+    allowed_origins = {origin.strip().rstrip("/") for origin in setting(
+        "ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+    ).split(",") if origin.strip()}
+    if request.headers.get("Origin") in allowed_origins:
         response.headers["Access-Control-Allow-Origin"] = request.headers["Origin"]
         response.headers["Vary"] = "Origin"
         response.headers["Access-Control-Allow-Credentials"] = "true"
-        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-CSRF-Token, Idempotency-Key, X-Request-ID"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-CSRF-Token, Idempotency-Key, X-Request-ID, If-Match, Last-Event-ID"
+        response.headers["Access-Control-Expose-Headers"] = "X-Request-Id, Location"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
     return response
 
@@ -1180,6 +1185,8 @@ class _PlatformStoreProxy:
 
 register_platform_api(app, lambda: PLATFORM_BRIDGE, _PlatformStoreProxy(), ROBOT_ID, AUTH_STORE)
 
+register_management_api(app, lambda: PLATFORM_BRIDGE, ROBOT_ID, AUTH_STORE)
+
 
 class ParamFlask(Node):
     def __init__(self):
@@ -1199,6 +1206,7 @@ def main():
     rclpy.init()
     node = ParamFlask()
     executor = None
+    telemetry_server = None
     try:
         host = node.get_parameter("appAddress").get_parameter_value().string_value
         port = node.get_parameter("portApp").get_parameter_value().integer_value
@@ -1220,12 +1228,17 @@ def main():
         ros_thread = threading.Thread(target=executor.spin, daemon=True)
         ros_thread.start()
 
+        from .telemetry import TelemetryHub, TelemetryServer
+        telemetry_server = TelemetryServer(TelemetryHub(PLATFORM_BRIDGE), ROBOT_ID, AUTH_MODE, AUTH_STORE)
+
         # threaded=True so one slow/stuck connection (e.g. a browser probing
         # with HTTP against the HTTPS port, or a stalled TLS handshake) cannot
         # block every other client on this single process.
         app.run(host=host, port=port, debug=False, ssl_context=ssl_context, threaded=True)
     finally:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
+        if telemetry_server is not None:
+            telemetry_server.close()
         if executor is not None:
             executor.shutdown()
         if PLATFORM_BRIDGE is not None:

@@ -2,7 +2,7 @@
 <package format="3">
   <name>simulation</name>
   <version>0.1.0</version>
-  <description>Gazebo worlds, robot model, simulated sensors, and launch files for the 3D-LiDAR Ackermann robot.</description>
+  <description>Gazebo worlds, robot model, simulated sensors, and launch files for the 3D-LiDAR TurtleBot4 differential-drive robot.</description>
   <maintainer email="zoe@todo.todo">zoe</maintainer>
   <license>Apache-2.0</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -15,6 +15,7 @@
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>gazebo_ros2_control</exec_depend>
   <exec_depend>joint_state_publisher_gui</exec_depend>
+  <exec_depend>joint_state_publisher</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>gazebo_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>

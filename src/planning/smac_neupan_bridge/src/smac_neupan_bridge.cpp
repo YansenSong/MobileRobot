@@ -35,7 +35,7 @@ AckermannSmacBridge::AckermannSmacBridge(const rclcpp::NodeOptions & options)
 : Node("smac_neupan_bridge", options)
 {
   global_frame_ = declare_parameter<std::string>("global_frame", "map");
-  robot_frame_ = declare_parameter<std::string>("robot_frame", "rear_axle_link");
+  robot_frame_ = declare_parameter<std::string>("robot_frame", "base_link");
   action_name_ = declare_parameter<std::string>(
     "planner_action", "/compute_path_to_pose");
   planner_id_ = declare_parameter<std::string>("planner_id", "GridBased");

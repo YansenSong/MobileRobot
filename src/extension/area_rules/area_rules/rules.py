@@ -9,7 +9,7 @@ import tempfile
 from datetime import datetime, timezone
 
 
-ROBOT_RADIUS = 0.84  # Rear axle to the furthest padded footprint corner, metres.
+ROBOT_RADIUS = 0.27  # Circumscribed radius of the padded 0.36 m square around base_link.
 BLOCKING_TYPES = {"keepout", "wall", "closure"}
 RULE_TYPES = BLOCKING_TYPES | {"speed"}
 

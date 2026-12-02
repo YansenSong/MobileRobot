@@ -78,11 +78,11 @@
     frames.tf_parent: odom
     frames.tf_child: base_link
     frames.body_in_child_T:
-    - -0.06677
-    - 0.0241
-    - 0.34008
+    - -0.029
+    - 0.02329
+    - 0.35288
     mapping.initial_imu_position:
-    - -0.06677
-    - 0.0241
-    - 0.34008
+    - -0.029
+    - 0.02329
+    - 0.35288
     publish.tf_en: true

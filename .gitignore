@@ -68,3 +68,6 @@ CATKIN_IGNORE
 /third_party/RobotPilot/alpha-mcp/.runtime/
 /third_party/RobotPilot/alpha-mcp/*.egg-info/
 **/__pycache__/
+
+# Generated NeuPAN training runs (deployed weights live with the robot profile)
+/training/neupan/

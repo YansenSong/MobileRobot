@@ -64,6 +64,9 @@ class FakeMux(MODULE.CmdVelMux):
     rules_hold = True
     rules_hold_received_at = None
     max_acceleration = 100.0
+    max_linear_speed = 1.0
+    max_reverse_speed = 1.0
+    max_angular_speed = 2.0
 
     def __init__(self):
         self.pub = FakePublisher()
@@ -86,6 +89,33 @@ class FakeMux(MODULE.CmdVelMux):
 
 
 class MissionHoldTest(unittest.TestCase):
+    def test_differential_rotation_survives_mux_with_zero_linear_velocity(self):
+        mux = FakeMux()
+        mux.area_rules_required = False
+        command = Twist()
+        command.angular.z = 1.0
+        mux.manual_callback(command)
+        mux.timer_callback()
+        self.assertEqual(mux.pub.messages[-1].twist.linear.x, 0.0)
+        self.assertEqual(mux.pub.messages[-1].twist.angular.z, 1.0)
+
+    def test_both_command_sources_obey_differential_speed_limits(self):
+        for source in ('manual', 'neupan'):
+            mux = FakeMux()
+            mux.area_rules_required = False
+            mux.max_linear_speed = 0.31
+            mux.max_reverse_speed = 0.20
+            mux.max_angular_speed = 1.90
+            for v, w, expected_v, expected_w in [(2.0, 3.0, 0.31, 1.90),
+                                                (-2.0, -3.0, -0.20, -1.90)]:
+                command = Twist()
+                command.linear.x, command.angular.z = v, w
+                getattr(mux, f'{source}_callback')(command)
+                mux.timer_callback()
+                actual = mux.pub.messages[-1].twist
+                self.assertEqual(actual.linear.x, expected_v)
+                self.assertEqual(actual.angular.z, expected_w)
+
     def test_repeated_stop_requests_are_idempotent_and_remain_durable(self):
         mux = FakeMux()
         for request_id in ("stop-1", "stop-2"):

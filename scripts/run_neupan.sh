@@ -1,10 +1,11 @@
 #!/bin/bash
 # 手动启动 NeuPAN 节点（需要 conda neupan 环境）
 # 用法: bash scripts/run_neupan.sh
+set -eo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 NEUPAN_USE_SIM_TIME="${NEUPAN_USE_SIM_TIME:-true}"
-ROBOT_CONFIG_DIR="$PROJECT_DIR/src/control/neupan_ros2/config/robots/vehicle"
+ROBOT_CONFIG_DIR="$PROJECT_DIR/src/control/neupan_ros2/config/robots/turtlebot4"
 
 # source ROS 2 workspace (先干这个，保证 ros2 命令可用)
 source "$PROJECT_DIR/install/setup.bash"
@@ -33,7 +34,7 @@ print("NeuPAN ROS2:", neupan_ros2.__file__)
 PY
 
 # 启动官方基线 wrapper (直接调用 main()，绕开入口脚本的 metadata 问题)
-python3 -c "
+exec python3 -c "
 from neupan_ros2.neupan_node import main
 main()
 " --ros-args \

@@ -1,4 +1,4 @@
-"""Start the Humble Nav2 Smac planner and its Ackermann bridge."""
+"""Start the Humble Nav2 Smac planner and its differential-drive bridge."""
 
 import os
 import yaml
@@ -58,7 +58,7 @@ def _planner(context):
         parameters=[{
             'use_sim_time': use_sim_time,
             'global_frame': 'map',
-            'robot_frame': 'rear_axle_link',
+            'robot_frame': 'base_link',
             'planner_action': '/compute_path_to_pose',
             'planner_id': 'GridBased',
             'execution_path_topic': '/plan',

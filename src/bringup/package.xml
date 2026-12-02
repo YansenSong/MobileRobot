@@ -2,7 +2,7 @@
 <package format="3">
   <name>robot_bringup</name>
   <version>0.1.0</version>
-  <description>Composable mapping, localization, planning, and navigation bringup for the Ackermann robot.</description>
+  <description>Composable mapping, localization, planning, and navigation bringup for the TurtleBot4 differential-drive robot.</description>
   <maintainer email="zoe@todo.todo">zoe</maintainer>
   <license>Apache-2.0</license>
   <buildtool_depend>ament_cmake</buildtool_depend>

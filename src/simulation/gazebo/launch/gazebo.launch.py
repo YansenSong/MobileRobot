@@ -44,7 +44,7 @@ def generate_launch_description():
     )
 
     # 1. 解析 URDF (XACRO)
-    xacro_file = os.path.join(simulation_share, 'robot', 'xacro', 'robot.xacro')
+    xacro_file = os.path.join(simulation_share, 'robot', 'turtlebot4', 'robot.xacro')
 
     world_file_path = os.path.join(simulation_share, 'gazebo', 'worlds', 'mini', 'mini.world')
 
@@ -61,6 +61,7 @@ def generate_launch_description():
     # 2. 启动 Robot State Publisher
     def state_publisher(context):
         doc = xacro.process_file(xacro_file, mappings={
+            'simulation': 'true',
             'xfer_format': LaunchConfiguration('xfer_format').perform(context),
             'publish_freq': LaunchConfiguration('publish_freq').perform(context),
         })
@@ -98,7 +99,7 @@ def generate_launch_description():
     # 4. 在 Gazebo 中生成机器人模型
     spawn_entity = Node(
         package='simulation', executable='spawn_robot.py', output='screen',
-        parameters=[{'use_sim_time': True, 'entity': 'ackermann_robot', 'spawn_z': 0.1}],
+        parameters=[{'use_sim_time': True, 'entity': 'turtlebot4', 'spawn_z': 0.01}],
     )
 
     # ================= NEW: 加载 ROS 2 Controllers =================
@@ -111,11 +112,11 @@ def generate_launch_description():
         output="screen"
     )
 
-    # 加载阿克曼控制器 (负责底盘运动)
-    load_ackermann_controller = Node(
+    # 加载差速控制器 (负责底盘运动)
+    load_diff_drive_controller = Node(
         package="controller_manager",
         executable="spawner",
-        arguments=["ackermann_steering_controller", "--controller-manager", "/controller_manager"],
+        arguments=["diff_drive_controller", "--controller-manager", "/controller_manager"],
         output="screen"
     )
 
@@ -138,7 +139,7 @@ def generate_launch_description():
     )
 
     # ================= RViz =================
-    rviz_config_file = os.path.join(simulation_share, 'robot', 'rviz', 'view_robot.rviz')
+    rviz_config_file = os.path.join(simulation_share, 'robot', 'rviz', 'turtlebot4_model.rviz')
     rviz_node = Node(
         package='rviz2',
         executable='rviz2',
@@ -176,13 +177,13 @@ def generate_launch_description():
         RegisterEventHandler(
             event_handler=OnProcessExit(
                 target_action=load_joint_state_broadcaster,
-                on_exit=[load_ackermann_controller],
+                on_exit=[load_diff_drive_controller],
             )
         ),
 
         RegisterEventHandler(
             event_handler=OnProcessExit(
-                target_action=load_ackermann_controller,
+                target_action=load_diff_drive_controller,
                 on_exit=[ekf_node],
             )
         ),

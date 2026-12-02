@@ -29,7 +29,7 @@ class AreaRules(Node):
         super().__init__("area_rules")
         default_path = Path.home() / ".local/share/ackermann_robot/area_rules.json"
         self.declare_parameter("storage_path", str(default_path))
-        self.declare_parameter("robot_frame", "rear_axle_link")
+        self.declare_parameter("robot_frame", "base_link")
         self.store = RuleStore(self.get_parameter("storage_path").value)
         self.robot_frame = self.get_parameter("robot_frame").value
         self.grid = None
